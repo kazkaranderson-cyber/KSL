@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}Турніри{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h4 mb-0">Турніри</h1>
+    <a class="btn btn-primary" href="{% url 'tournament-create' %}">Новий турнір</a>
+</div>
+
+{% if tournaments %}
+    <div class="list-group">
+        {% for tournament in tournaments %}
+            <a class="list-group-item list-group-item-action" href="{% url 'tournament-detail' tournament.id %}">
+                <div class="d-flex justify-content-between">
+                    <span>{{ tournament.name }}</span>
+                    <span class="text-muted">{{ tournament.start_date }}</span>
+                </div>
+            </a>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="alert alert-light">Поки немає турнірів. Створіть перший.</div>
+{% endif %}
+{% endblock %}

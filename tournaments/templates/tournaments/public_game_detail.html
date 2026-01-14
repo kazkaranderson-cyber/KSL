@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Гра {{ game.game_number }} · Публічно{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 mb-1">Гра {{ game.game_number }}</h1>
+        <div class="text-muted">Серія: {{ series.series_number }}</div>
+        <div class="text-muted small">Публічний перегляд</div>
+    </div>
+    <a class="btn btn-outline-secondary" href="{% url 'public-series-detail' series.public_token %}">Назад</a>
+</div>
+
+<div class="mb-3">
+    {% if game.is_validated %}
+        <div class="alert alert-success mb-2">✅ Валідна</div>
+    {% else %}
+        <div class="alert alert-secondary mb-2">Чернетка</div>
+    {% endif %}
+    <div class="text-muted">
+        Сума кращих: {{ best_sum }} · Sum(host_points): {{ host_sum|floatformat:2 }}
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="text-muted small">Ведучий</div>
+        <div class="fw-semibold">{{ game.host_nickname|default:"—" }}</div>
+    </div>
+    <div class="col-md-4">
+        <div class="text-muted small">Переможець</div>
+        <div class="fw-semibold">{{ game.get_win_side_display }}</div>
+    </div>
+    <div class="col-md-4">
+        <div class="text-muted small">Результат</div>
+        <div class="fw-semibold">{{ game.result_detail|default:"—" }}</div>
+    </div>
+    <div class="col-md-4">
+        <div class="text-muted small">Першовбитий</div>
+        <div class="fw-semibold">{{ game.first_killed_seat|default:"—" }}</div>
+    </div>
+    <div class="col-md-8">
+        <div class="text-muted small">ЛХ (3 номери)</div>
+        <div class="fw-semibold">
+            {% if game.lh1 %}{{ game.lh1 }}{% else %}—{% endif %},
+            {% if game.lh2 %}{{ game.lh2 }}{% else %}—{% endif %},
+            {% if game.lh3 %}{{ game.lh3 }}{% else %}—{% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-sm align-middle">
+        <thead>
+            <tr>
+                <th class="small text-muted">Слот</th>
+                <th>Гравець</th>
+                <th>Роль</th>
+                <th>Бали від ведучого</th>
+                <th>Кількість кращих від гравців</th>
+                <th>Штрафи</th>
+                <th class="text-end">Разом</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for entry in entries %}
+                <tr>
+                    <td><span class="small text-muted">{{ entry.seat_no }}</span></td>
+                    <td>{{ entry.player.nickname|default:"—" }}</td>
+                    <td>{{ entry.get_role_display|default:"—" }}</td>
+                    <td>{{ entry.host_points|floatformat:2 }}</td>
+                    <td>{{ entry.best_count }}</td>
+                    <td>{{ entry.penalties|floatformat:2 }}</td>
+                    <td class="text-end">{{ entry.total_points|floatformat:2 }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+
+{% block title %}Гра {{ game.game_number }}{% endblock %}
+
+{% block content %}
+<h1 class="h4 mb-3">Гра {{ game.game_number }}</h1>
+
+<div class="mb-3">
+    {% if status.is_valid %}
+        <div class="alert alert-success mb-2">✅ Валідна</div>
+    {% else %}
+        <div class="alert alert-danger mb-2">
+            ❌ Помилка
+            {% if status.errors %}
+                <ul class="mb-0">
+                    {% for error in status.errors %}
+                        <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </div>
+    {% endif %}
+    <div class="text-muted">
+        Сума кращих: {{ status.best_sum }}
+        {% if status.best_need > 0 %}
+            (ще потрібно {{ status.best_need }})
+        {% elif status.best_over > 0 %}
+            (перевищено на {{ status.best_over }})
+        {% endif %}
+        · Sum(host_points): {{ status.host_sum }}
+    </div>
+</div>
+
+<form method="post" novalidate>
+    {% csrf_token %}
+    {{ game_form.non_field_errors }}
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <label class="form-label">Ведучий</label>
+            {{ game_form.host_nickname }}
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Переможець</label>
+            {{ game_form.win_side }}
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Результат</label>
+            {{ game_form.result_detail }}
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Першовбитий</label>
+            {{ game_form.first_killed_seat }}
+        </div>
+        <div class="col-md-8">
+            <label class="form-label">ЛХ (3 номери)</label>
+            <div class="d-flex gap-2">
+                {{ game_form.lh1 }}
+                {{ game_form.lh2 }}
+                {{ game_form.lh3 }}
+            </div>
+        </div>
+    </div>
+
+    {{ formset.management_form }}
+    {{ formset.non_form_errors }}
+
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th class="small text-muted">Слот</th>
+                    <th>Гравець</th>
+                    <th>Роль</th>
+                    <th>Бали від ведучого</th>
+                    <th>Кількість кращих від гравців</th>
+                    <th>Штрафи</th>
+                    <th class="text-end">Разом</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for form in formset.forms %}
+                    {% with slot=forloop.counter %}
+                    <tr data-seat="{{ slot }}">
+                        <td>
+                            <span class="small text-muted">{{ slot }}</span>
+                            <input type="hidden" name="{{ form.prefix }}-id" value="{{ form.instance.pk }}">
+                            {% for hidden in form.hidden_fields %}
+                                {% if hidden.name != "id" %}
+                                    {{ hidden }}
+                                {% endif %}
+                            {% endfor %}
+                        </td>
+                        <td>{{ form.player }}</td>
+                        <td>{{ form.role }}</td>
+                        <td>{{ form.host_points }}</td>
+                        <td>{{ form.best_count }}</td>
+                        <td>{{ form.penalties }}</td>
+                        <td class="text-end js-total">{{ form.instance.total_points }}</td>
+                    </tr>
+                    {% if form.errors %}
+                        <tr>
+                            <td colspan="7" class="text-danger small">{{ form.errors }}</td>
+                        </tr>
+                    {% endif %}
+                    {% endwith %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="d-flex gap-2">
+        <button type="submit" name="action" value="save" class="btn btn-outline-primary">
+            Зберегти
+        </button>
+        <button
+            type="submit"
+            name="action"
+            value="validate"
+            class="btn btn-primary"
+        >
+            Гру валідно
+        </button>
+    </div>
+</form>
+
+<script>
+    const BEST_MULTIPLIER = 0.3;
+    const SI_BONUS_VALUE = 0.5;
+    const LH_BONUS_2 = 1.5;
+    const LH_BONUS_3 = 2.5;
+
+    const winSideField = document.querySelector('[name="win_side"]');
+    const firstKilledField = document.querySelector('[name="first_killed_seat"]');
+    const lhFields = [
+        document.querySelector('[name="lh1"]'),
+        document.querySelector('[name="lh2"]'),
+        document.querySelector('[name="lh3"]'),
+    ];
+
+    function parseNumber(value) {
+        if (!value) {
+            return 0;
+        }
+        return Number(String(value).replace(',', '.')) || 0;
+    }
+
+    function getFirstKilledSeat() {
+        const value = parseInt(firstKilledField?.value || '', 10);
+        return Number.isFinite(value) ? value : null;
+    }
+
+    function getLhSeats() {
+        const seats = new Set();
+        for (const field of lhFields) {
+            const value = parseInt(field?.value || '', 10);
+            if (Number.isFinite(value)) {
+                seats.add(value);
+            }
+        }
+        return seats;
+    }
+
+    function getBlackSeats(rows) {
+        const seats = new Set();
+        for (const row of rows) {
+            const roleField = row.querySelector('select[name$="-role"]');
+            const seat = parseInt(row.dataset.seat || '', 10);
+            if (!roleField || !Number.isFinite(seat)) {
+                continue;
+            }
+            if (roleField.value === 'MAFIA' || roleField.value === 'DON') {
+                seats.add(seat);
+            }
+        }
+        return seats;
+    }
+
+    function calculateRolePoints(winSide, role, seatNo, firstKilledSeat) {
+        if (winSide === 'CITY') {
+            if (role === 'CITIZEN') return 3;
+            if (role === 'SHERIFF') return 4;
+            if (role === 'MAFIA') return 0;
+            if (role === 'DON') return -1;
+        }
+        if (winSide === 'MAFIA') {
+            if (role === 'CITIZEN') return 0;
+            if (role === 'SHERIFF') {
+                if (firstKilledSeat && seatNo === firstKilledSeat) return 0;
+                return -1;
+            }
+            if (role === 'MAFIA') return 3;
+            if (role === 'DON') return 4;
+        }
+        return 0;
+    }
+
+    function calculateSiBonus(winSide, role, seatNo, firstKilledSeat) {
+        if (!firstKilledSeat || seatNo !== firstKilledSeat) {
+            return 0;
+        }
+        if ((role === 'CITIZEN' || role === 'SHERIFF') && winSide === 'MAFIA') {
+            return SI_BONUS_VALUE;
+        }
+        return 0;
+    }
+
+    function calculateLhBonus(seatNo, firstKilledSeat, lhSeats, blackSeats) {
+        if (!firstKilledSeat || seatNo !== firstKilledSeat) {
+            return 0;
+        }
+        let matches = 0;
+        for (const seat of lhSeats) {
+            if (blackSeats.has(seat)) {
+                matches += 1;
+            }
+        }
+        if (matches === 2) return LH_BONUS_2;
+        if (matches === 3) return LH_BONUS_3;
+        return 0;
+    }
+
+    function recalcTotals() {
+        const rows = Array.from(document.querySelectorAll('tbody tr[data-seat]'));
+        const winSide = winSideField?.value || '';
+        const firstKilledSeat = getFirstKilledSeat();
+        const lhSeats = getLhSeats();
+        const blackSeats = getBlackSeats(rows);
+
+        for (const row of rows) {
+            const seatNo = parseInt(row.dataset.seat || '', 10);
+            const roleField = row.querySelector('select[name$="-role"]');
+            const hostField = row.querySelector('input[name$="-host_points"]');
+            const bestField = row.querySelector('input[name$="-best_count"]');
+            const penaltiesField = row.querySelector('input[name$="-penalties"]');
+            const totalCell = row.querySelector('.js-total');
+
+            if (!Number.isFinite(seatNo) || !totalCell) {
+                continue;
+            }
+
+            const role = roleField ? roleField.value : '';
+            const hostPoints = parseNumber(hostField?.value);
+            const bestCount = parseNumber(bestField?.value);
+            const penalties = parseNumber(penaltiesField?.value);
+
+            const rolePoints = calculateRolePoints(winSide, role, seatNo, firstKilledSeat);
+            const bestPoints = bestCount * BEST_MULTIPLIER;
+            const siBonus = calculateSiBonus(winSide, role, seatNo, firstKilledSeat);
+            const lhBonus = calculateLhBonus(seatNo, firstKilledSeat, lhSeats, blackSeats);
+
+            const total = rolePoints + hostPoints + bestPoints - penalties + siBonus + lhBonus;
+            totalCell.textContent = total.toFixed(2);
+        }
+    }
+
+    document.addEventListener('input', recalcTotals);
+    document.addEventListener('change', recalcTotals);
+    recalcTotals();
+</script>
+{% endblock %}

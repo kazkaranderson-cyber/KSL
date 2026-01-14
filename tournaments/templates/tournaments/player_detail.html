@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 mb-1">{{ player.nickname }}</h1>
+        <div class="text-muted">{{ title }}</div>
+    </div>
+    <a class="btn btn-outline-secondary" href="{% url back_url back_id %}">Назад</a>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="d-flex gap-4">
+            <div>
+                <div class="text-muted small">Ігор</div>
+                <div class="fw-semibold">{{ summary.games|default:0 }}</div>
+            </div>
+            <div>
+                <div class="text-muted small">Бали</div>
+                <div class="fw-semibold">{{ summary.total_points|default:0|floatformat:2 }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if entries %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>Гра</th>
+                    <th>Роль</th>
+                    <th class="text-end">Бали</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in entries %}
+                    <tr>
+                        <td>
+                            Гра {{ entry.game.game_number }}
+                            {% if entry.game.series %}
+                                · Серія {{ entry.game.series.series_number }}
+                            {% endif %}
+                        </td>
+                        <td>{{ entry.get_role_display }}</td>
+                        <td class="text-end">{{ entry.total_points|floatformat:2 }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% else %}
+    <div class="alert alert-light">Немає валідних ігор для цього гравця.</div>
+{% endif %}
+{% endblock %}

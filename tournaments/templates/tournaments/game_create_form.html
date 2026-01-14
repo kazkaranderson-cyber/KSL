@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Нова гра{% endblock %}
+
+{% block content %}
+<h1 class="h4 mb-3">Нова гра для серії {{ series.series_number }}</h1>
+
+<form method="post" class="card card-body">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+        <div class="mb-3">
+            <label class="form-label">{{ field.label }}</label>
+            {{ field }}
+            {{ field.errors }}
+        </div>
+    {% endfor %}
+    <div class="d-flex gap-2">
+        <button class="btn btn-primary" type="submit">Створити</button>
+        <a class="btn btn-outline-secondary" href="{% url 'series-detail' series.id %}">Назад</a>
+    </div>
+</form>
+{% endblock %}

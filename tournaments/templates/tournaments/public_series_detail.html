@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Серія {{ series.series_number }} · Публічно{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h4 mb-1">Серія {{ series.series_number }}</h1>
+        <div class="text-muted">Стадія: {{ series.stage.name }}</div>
+        <div class="text-muted small">Публічний перегляд</div>
+    </div>
+</div>
+
+<div class="mb-4">
+    <h2 class="h5 mb-2">Підсумки серії</h2>
+    <div class="text-muted small mb-3">
+        Враховано валідних ігор: {{ validated_games_count }} з {{ games_count }}
+    </div>
+    {% if player_totals %}
+        <div class="table-responsive mb-3">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th>Гравець</th>
+                        <th class="text-center">Ігор</th>
+                        <th class="text-end">Бали</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for player in player_totals %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'public-series-player-detail' series.public_token player.player_id %}">
+                                    {{ player.player__nickname }}
+                                </a>
+                            </td>
+                            <td class="text-center">{{ player.games }}</td>
+                            <td class="text-end">{{ player.total_points|floatformat:2 }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="alert alert-light mb-3">Немає валідних ігор для підсумків.</div>
+    {% endif %}
+
+    {% if role_totals %}
+        <div class="row g-2">
+            {% for role in role_totals %}
+                <div class="col-md-3">
+                    <div class="border rounded p-2 bg-white h-100">
+                        <div class="text-muted small">{{ role.label }}</div>
+                        <div class="fw-semibold">{{ role.total_points|floatformat:2 }}</div>
+                        <div class="text-muted small">Записів: {{ role.entries }}</div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+</div>
+
+{% if games %}
+    <div class="list-group">
+        {% for game in games %}
+            <a class="list-group-item list-group-item-action" href="{% url 'public-game-detail' series.public_token game.id %}">
+                Гра {{ game.game_number }} · {{ game.get_win_side_display }}
+                {% if game.is_validated %}
+                    <span class="badge bg-success ms-2">Валідна</span>
+                {% else %}
+                    <span class="badge bg-secondary ms-2">Чернетка</span>
+                {% endif %}
+            </a>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="alert alert-light">Ігор ще немає.</div>
+{% endif %}
+{% endblock %}
